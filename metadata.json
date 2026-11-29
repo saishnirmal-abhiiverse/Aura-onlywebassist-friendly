@@ -1,0 +1,8 @@
+{
+  "name": "AURA — Voice-First Personal AI Assistant",
+  "description": "A friendly, intelligent, voice-first AI companion inspired by Siri and Alexa that searches the web, plays YouTube & Spotify music, prepares WhatsApp messages, and opens websites.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
