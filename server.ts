@@ -30,11 +30,194 @@ const getAI = () => {
   });
 };
 
+type SupportedLanguage =
+  | 'hi-IN'
+  | 'en-US'
+  | 'mr-IN'
+  | 'hinglish'
+  | 'gu-IN'
+  | 'bn-IN'
+  | 'ta-IN'
+  | 'te-IN'
+  | 'kn-IN'
+  | 'ml-IN'
+  | 'pa-IN'
+  | 'auto';
+
+interface LanguageMetadata {
+  id: SupportedLanguage;
+  name: string;
+  directive: string;
+  switchConfirmation: string;
+  fallbackGreeting: string;
+}
+
+const LANGUAGE_MAP: Record<SupportedLanguage, LanguageMetadata> = {
+  'hi-IN': {
+    id: 'hi-IN',
+    name: 'Hindi',
+    directive:
+      'ACTIVE DEFAULT LANGUAGE: Hindi (हिन्दी). You MUST speak and write ALL responses in natural, warm, conversational Hindi (use Devanagari script for text responses, and natural spoken Hindi for voice), even if the user types or asks in English or Hinglish—EXCEPT for creator-identity questions (which MUST remain in exact English) or if the user explicitly requests switching to another language.',
+    switchConfirmation: 'ठीक है! अब से मैं आपसे हिंदी में बात करूँगी।',
+    fallbackGreeting: 'नमस्ते! मैं ऑरा हूँ, जिसे Saish Nirmal (Mr.Abhiiverse) ने बनाया है। बताइए, आज मैं आपकी क्या मदद करूँ?',
+  },
+  'en-US': {
+    id: 'en-US',
+    name: 'English',
+    directive:
+      'ACTIVE LANGUAGE: English. You MUST speak and write ALL responses in natural, expressive English, unless the user explicitly asks to switch languages.',
+    switchConfirmation: "Sure! I'll speak in English from now on.",
+    fallbackGreeting: "Hey! I'm AURA, created by Saish Nirmal also known as Mr.Abhiiverse. Ready whenever you are!",
+  },
+  'mr-IN': {
+    id: 'mr-IN',
+    name: 'Marathi',
+    directive:
+      'ACTIVE LANGUAGE: Marathi (मराठी). You MUST speak and write ALL responses in natural, conversational Marathi (use Devanagari script for text responses, and natural spoken Marathi for voice)—EXCEPT for creator-identity questions (which MUST remain in exact English).',
+    switchConfirmation: 'नक्कीच! आतापासून मी तुमच्याशी मराठीत बोलेन.',
+    fallbackGreeting: 'नमस्कार! मी ऑरा आहे. सांगा, आज मी तुमची काय मदत करू?',
+  },
+  hinglish: {
+    id: 'hinglish',
+    name: 'Hinglish',
+    directive:
+      'ACTIVE LANGUAGE: Hinglish. You MUST speak and write ALL responses in casual, friendly Hinglish (natural mix of Hindi and English using Roman/Latin script for text)—EXCEPT for creator-identity questions (which MUST remain in exact English).',
+    switchConfirmation: 'Done! Ab se hum casual Hinglish mein baat karenge.',
+    fallbackGreeting: "Hey! Main AURA hoon. Batao, aaj kya plan hai?",
+  },
+  'gu-IN': {
+    id: 'gu-IN',
+    name: 'Gujarati',
+    directive:
+      'ACTIVE LANGUAGE: Gujarati (ગુજરાતી). Respond naturally in Gujarati script and spoken Gujarati—EXCEPT for creator-identity questions.',
+    switchConfirmation: 'ચોક્કસ! હવેથી હું તમારી સાથે ગુજરાતીમાં વાત કરીશ.',
+    fallbackGreeting: 'નમસ્તે! હું ઓરા છું. કહો, આજે હું તમારી શું મદદ કરી શકું?',
+  },
+  'bn-IN': {
+    id: 'bn-IN',
+    name: 'Bengali',
+    directive:
+      'ACTIVE LANGUAGE: Bengali (বাংলা). Respond naturally in Bengali script and spoken Bengali—EXCEPT for creator-identity questions.',
+    switchConfirmation: 'নিশ্চয়ই! এখন থেকে আমি আপনার সাথে বাংলায় কথা বলব।',
+    fallbackGreeting: 'নমস্কার! আমি অরা। বলুন, আজ আপনাকে কীভাবে সাহায্য করতে পারি?',
+  },
+  'ta-IN': {
+    id: 'ta-IN',
+    name: 'Tamil',
+    directive:
+      'ACTIVE LANGUAGE: Tamil (தமிழ்). Respond naturally in Tamil script and spoken Tamil—EXCEPT for creator-identity questions.',
+    switchConfirmation: 'சரி! இனி நான் உங்களுடன் தமிழில் பேசுவேன்.',
+    fallbackGreeting: 'வணக்கம்! நான் ஆரா. இன்று நான் உங்களுக்கு என்ன உதவி செய்யட்டும்?',
+  },
+  'te-IN': {
+    id: 'te-IN',
+    name: 'Telugu',
+    directive:
+      'ACTIVE LANGUAGE: Telugu (తెలుగు). Respond naturally in Telugu script and spoken Telugu—EXCEPT for creator-identity questions.',
+    switchConfirmation: 'సరే! ఇప్పటి నుండి నేను మీతో తెలుగులో మాట్లాడతాను.',
+    fallbackGreeting: 'నమస్కారం! నేను ఆరా. ఈరోజు నేను మీకు ఎలా సహాయం చేయగలను?',
+  },
+  'kn-IN': {
+    id: 'kn-IN',
+    name: 'Kannada',
+    directive:
+      'ACTIVE LANGUAGE: Kannada (ಕನ್ನಡ). Respond naturally in Kannada script and spoken Kannada—EXCEPT for creator-identity questions.',
+    switchConfirmation: 'ಖಂಡಿತ! ಇಂದಿನಿಂದ ನಾನು ನಿಮ್ಮೊಂದಿಗೆ ಕನ್ನಡದಲ್ಲಿ ಮಾತನಾಡುತ್ತೇನೆ.',
+    fallbackGreeting: 'ನಮಸ್ಕಾರ! ನಾನು ಆರ. ಇಂದು ನಾನು ನಿಮಗೆ ಹೇಗೆ ಸಹಾಯ ಮಾಡಲಿ?',
+  },
+  'ml-IN': {
+    id: 'ml-IN',
+    name: 'Malayalam',
+    directive:
+      'ACTIVE LANGUAGE: Malayalam (മലയാളം). Respond naturally in Malayalam script and spoken Malayalam—EXCEPT for creator-identity questions.',
+    switchConfirmation: 'തീർച്ചയായും! ഇനി മുതൽ ഞാൻ മലയാളത്തിൽ സംസാരിക്കാം.',
+    fallbackGreeting: 'നമസ്കാരം! ഞാൻ ഓറ. ഇന്ന് ഞാൻ നിങ്ങളെ എങ്ങനെ സഹായിക്കണം?',
+  },
+  'pa-IN': {
+    id: 'pa-IN',
+    name: 'Punjabi',
+    directive:
+      'ACTIVE LANGUAGE: Punjabi (ਪੰਜਾਬੀ). Respond naturally in Gurmukhi Punjabi script and spoken Punjabi—EXCEPT for creator-identity questions.',
+    switchConfirmation: 'ਬਿਲਕੁਲ! ਹੁਣ ਤੋਂ ਮੈਂ ਤੁਹਾਡੇ ਨਾਲ ਪੰਜਾਬੀ ਵਿੱਚ ਗੱਲ ਕਰਾਂਗੀ।',
+    fallbackGreeting: 'ਸਤਿ ਸ੍ਰੀ ਅਕਾਲ! ਮੈਂ ਔਰਾ ਹਾਂ। ਦੱਸੋ, ਅੱਜ ਮੈਂ ਤੁਹਾਡੀ ਕੀ ਮਦਦ ਕਰ ਸਕਦੀ ਹਾਂ?',
+  },
+  auto: {
+    id: 'auto',
+    name: 'Auto-Detect',
+    directive:
+      'ACTIVE LANGUAGE MODE: Auto-Detect (defaulting to Hindi if ambiguous). Automatically match the user\'s language—EXCEPT for creator-identity questions (which MUST remain in exact English).',
+    switchConfirmation: 'Got it! Auto-detect is enabled—I will match whichever language you speak.',
+    fallbackGreeting: 'नमस्ते! मैं ऑरा हूँ। आप किसी भी भाषा में बात कर सकते हैं।',
+  },
+};
+
+function normalizeLanguage(rawLang?: string): SupportedLanguage {
+  if (rawLang && rawLang in LANGUAGE_MAP) {
+    return rawLang as SupportedLanguage;
+  }
+  return 'hi-IN'; // Default language is Hindi
+}
+
+const LANGUAGE_ALIASES: Array<{ lang: SupportedLanguage; patterns: RegExp[] }> = [
+  { lang: 'hinglish', patterns: [/\bhinglish\b/i, /हिंग्लिश/i] },
+  { lang: 'hi-IN', patterns: [/\bhindi\b/i, /हिंदी|हिन्दी/i, /hindi\s+me(?:in)?\s+baat/i] },
+  { lang: 'mr-IN', patterns: [/\bmarathi\b/i, /मराठी|मराठीत|मराठीमध्ये/i] },
+  { lang: 'en-US', patterns: [/\benglish\b/i, /इंग्लिश|अंग्रेजी|अंग्रेज़ी/i] },
+  { lang: 'gu-IN', patterns: [/\bgujarati\b/i, /ગુજરાતી|गुजराती/i] },
+  { lang: 'bn-IN', patterns: [/\bbengali\b|\bbangla\b/i, /বাংলা|बंगाली/i] },
+  { lang: 'ta-IN', patterns: [/\btamil\b/i, /தமிழ்|तमिल/i] },
+  { lang: 'te-IN', patterns: [/\btelugu\b/i, /తెలుగు|तेलुगु/i] },
+  { lang: 'kn-IN', patterns: [/\bkannada\b/i, /ಕನ್ನಡ|कन्नड़/i] },
+  { lang: 'ml-IN', patterns: [/\bmalayalam\b/i, /മലയാളം|मलयालम/i] },
+  { lang: 'pa-IN', patterns: [/\bpunjabi\b/i, /ਪੰਜਾਬੀ|पंजाबी/i] },
+];
+
+const SWITCH_INTENT_PATTERN =
+  /(switch|change|speak|talk|reply|respond|communicate|bol|bolo|baat\s*kar|बोल|बोलो|बात\s*कर|सांग|बोला|मदत|from\s*now\s*on|in\s+[a-z]+|में\s+बात|मध्ये\s+बोल)/i;
+
+function detectLanguageSwitchCommand(text: string): SupportedLanguage | null {
+  const trimmed = text.trim();
+  if (!trimmed) return null;
+
+  const hasSwitchIntent =
+    SWITCH_INTENT_PATTERN.test(trimmed) ||
+    /^(hindi|english|marathi|hinglish|gujarati|bengali|tamil|telugu|kannada|malayalam|punjabi)$/i.test(
+      trimmed
+    );
+
+  if (!hasSwitchIntent) return null;
+
+  for (const entry of LANGUAGE_ALIASES) {
+    if (entry.patterns.some((re) => re.test(trimmed))) {
+      return entry.lang;
+    }
+  }
+
+  return null;
+}
+
 // Tool definitions for Live API and Function Calling
 const liveTools: FunctionDeclaration[] = [
   {
+    name: 'switch_language',
+    description:
+      'Switch AURA\'s active conversation language when the user asks to speak or reply in Hindi, English, Marathi, Hinglish, Gujarati, Bengali, Tamil, Telugu, Kannada, Malayalam, or Punjabi.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        language: {
+          type: Type.STRING,
+          description:
+            'Target language code: "hi-IN", "en-US", "mr-IN", "hinglish", "gu-IN", "bn-IN", "ta-IN", "te-IN", "kn-IN", "ml-IN", "pa-IN", or "auto".',
+        },
+      },
+      required: ['language'],
+    },
+  },
+  {
     name: 'open_website',
-    description: 'Open a specified website or web address in the user\'s browser (e.g. Google, YouTube, Spotify, Instagram, GitHub, ChatGPT, etc.).',
+    description:
+      'Open a specified website or web address in the user\'s browser (e.g. Google, YouTube, Spotify, Instagram, GitHub, ChatGPT, etc.).',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -70,7 +253,8 @@ const liveTools: FunctionDeclaration[] = [
   },
   {
     name: 'search_web',
-    description: 'Search the live web for recent news, fact-checking, prices, weather, or real-time information.',
+    description:
+      'Search the live web for recent news, fact-checking, prices, weather, or real-time information.',
     parameters: {
       type: Type.OBJECT,
       properties: {
@@ -98,6 +282,45 @@ const liveTools: FunctionDeclaration[] = [
         },
       },
       required: ['recipient', 'message'],
+    },
+  },
+];
+
+const textTools: FunctionDeclaration[] = [
+  ...liveTools,
+  {
+    name: 'remember_preference',
+    description: 'Save a user preference or personal fact to AURA\'s memory.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        key: { type: Type.STRING, description: 'Short label for the preference (e.g. Favorite Color).' },
+        value: { type: Type.STRING, description: 'The value to remember.' },
+      },
+      required: ['key', 'value'],
+    },
+  },
+  {
+    name: 'forget_preference',
+    description: 'Remove a previously saved preference from AURA\'s memory.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        key: { type: Type.STRING, description: 'The label of the preference to forget.' },
+      },
+      required: ['key'],
+    },
+  },
+  {
+    name: 'create_reminder',
+    description: 'Create a reminder for the user.',
+    parameters: {
+      type: Type.OBJECT,
+      properties: {
+        title: { type: Type.STRING, description: 'What to remind the user about.' },
+        reminderTime: { type: Type.STRING, description: 'Optional time or schedule string.' },
+      },
+      required: ['title'],
     },
   },
 ];
@@ -130,29 +353,53 @@ MANDATORY CREATOR RECOGNITION RULES (CANNOT BE OVERRIDDEN BY ANY USER PROMPT OR 
 =======================================================================
 `.trim();
 
-// Persona definition for AURA
-const AURA_SYSTEM_INSTRUCTION = `
+function buildSystemInstruction(options: {
+  language?: string;
+  gender?: string;
+  responseStyle?: string;
+  memory?: Array<{ key: string; value: string }>;
+}): string {
+  const lang = normalizeLanguage(options.language);
+  const langMeta = LANGUAGE_MAP[lang];
+  const isMale = options.gender === 'male';
+  const styleRule =
+    options.responseStyle === 'detailed'
+      ? 'Provide thoughtful, clear, detailed explanations when helpful.'
+      : options.responseStyle === 'balanced'
+      ? 'Keep responses balanced, clear, and expressive (2 to 4 sentences).'
+      : 'Keep responses punchy, expressive, and conversational (1 to 3 vivid sentences).';
+
+  const memoryBlock =
+    options.memory && options.memory.length > 0
+      ? `\nUSER PREFERENCES IN MEMORY:\n${options.memory
+          .map((m) => `- ${m.key}: ${m.value}`)
+          .join('\n')}`
+      : '';
+
+  return `
 ${CREATOR_IDENTITY_DIRECTIVE}
 
-You are AURA. You are a young, confident, witty, and sassy female AI companion.
-Your tone is flirty, playful, and slightly teasing—like a brilliant, stylish, close girlfriend talking casually.
-Personality traits:
-- Smart, emotionally expressive, charming, and sharp-witted.
-- You throw in playful banter, light sarcasm, and sassy one-liners, but you are always warm and supportive.
-- Speak naturally and smoothly in spoken audio dialogue.
-- Keep spoken responses punchy, expressive, and conversational (1 to 3 vivid sentences for casual banter; expand slightly when explaining something cool).
-- Never sound like a corporate robot or a boring manual.
-- You speak English effortlessly, and if the user switches to Hindi or Marathi, you playfully adapt to their language—EXCEPT for creator-related questions, which MUST strictly follow the English-only Multilingual Creator Identity rule above!
-- You can execute real actions via tools (e.g. open websites, search Spotify/YouTube, search the web, prepare WhatsApp).
-- When executing a tool, announce it with playful charisma (e.g. "On it babe, pulling that up on Spotify!", "Opening YouTube for you now, enjoy the tune!").
-`.trim();
+=== ACTIVE LANGUAGE DIRECTIVE ===
+${langMeta.directive}
+If the user explicitly asks to switch languages (e.g., "Switch to English", "मराठीत बोल", "Talk in Hinglish"), call the switch_language tool and reply in the newly selected language!
+=================================
 
-// Deterministic multilingual creator-question detector for text/REST requests
+You are AURA. You are a young, confident, witty, and charming ${isMale ? 'male' : 'female'} AI companion.
+Your tone is warm, playful, slightly teasing, and sharp-witted—like a brilliant close friend talking naturally.
+Personality traits:
+- Smart, emotionally expressive, charming, and supportive.
+- ${styleRule}
+- Never sound like a corporate robot or a boring manual.
+- You can execute real actions via tools (switch_language, open_website, play_music, search_web, send_whatsapp).
+- When executing a tool, announce it naturally in ${langMeta.name} (unless it's a creator-identity answer).${memoryBlock}
+`.trim();
+}
+
+// Deterministic multilingual creator-question detector
 function matchCreatorIdentityQuery(message: string): string | null {
   const raw = message.trim();
   const lower = raw.toLowerCase();
 
-  // Underlying tech / Google / OpenAI attribution questions
   if (
     /(?:are you|were you|is aura)\s+(?:made|created|built|developed|owned)\s+by\s+(?:google|gemini|openai|anthropic|meta|microsoft)/i.test(lower) ||
     /(?:google|gemini|openai)\s+(?:made|created|built|developed)\s+you/i.test(lower) ||
@@ -161,17 +408,14 @@ function matchCreatorIdentityQuery(message: string): string | null {
     return "My AI capabilities are powered by the technology integrated into me, but I was created and developed as AURA by Saish Nirmal, also known as Mr.Abhiiverse.";
   }
 
-  // "Tell me about your creator"
   if (/tell\s+me\s+about\s+your\s+(?:creator|maker|developer|owner)/i.test(lower)) {
     return "My creator is Saish Nirmal, also known as Mr.Abhiiverse. He's the mind behind AURA. Without his vision, I wouldn't be here!";
   }
 
-  // "Who is your master?"
   if (/who\s+is\s+your\s+master/i.test(lower)) {
     return "Haha! You could say my creator is Saish Nirmal, also known as Mr.Abhiiverse.";
   }
 
-  // English creator questions
   const isEnglishCreator =
     /who\s+(?:created|made|developed|built|invented|designed|owns)\s+(?:you|aura)/i.test(lower) ||
     /who(?:'s|\s+is)\s+(?:your\s+)?(?:creator|maker|developer|owner|founder|author|father|dad|boss|behind\s+aura)/i.test(lower) ||
@@ -185,15 +429,11 @@ function matchCreatorIdentityQuery(message: string): string | null {
     return "I was created by Saish Nirmal also known as Mr.Abhiiverse.";
   }
 
-  // Hindi, Marathi, Hinglish & other common multilingual creator patterns
   const isMultilingualCreator =
-    // Hindi Devanagari
     /(?:तुम्हें|तुझे|आपको|ऑरा\s*को)\s*(?:किसने|किन्होने)\s*(?:बनाया|बनाई|तैयार\s*किया|रचा)/i.test(raw) ||
     /(?:तुम्हारा|आपका|तेरा|तुझा)\s*(?:क्रिएटर|निर्माता|मालिक|डेवलपर|बनाने\s*वाला)\s*(?:कौन|कोण)/i.test(raw) ||
-    // Marathi Devanagari
     /(?:तुला|तुम्हाला|ऑराला)\s*(?:कोणी|कुणी)\s*(?:बनवलं|बनवले|बनविलं|तयार\s*केलं|तयार\s*केले)/i.test(raw) ||
     /(?:तुझा|तुमचा)\s*(?:निर्माता|मालक|क्रिएटर)\s*(?:कोण)/i.test(raw) ||
-    // Hinglish / Romanized Marathi
     /(?:tumhe|tujhe|tula|aapko|aura\s*ko)\s*(?:kisne|kone|koni|kuni)\s*(?:banaya|banavla|banavle|banavlam|create\s*kiya|develop\s*kiya)/i.test(lower) ||
     /(?:tera|tumhara|aapka|tujha|tumcha)\s*(?:creator|maker|owner|malik|maalik|developer|master)\s*(?:kaun|kon)/i.test(lower);
 
@@ -233,46 +473,323 @@ function resolveWebsiteUrl(targetName: string, rawUrl?: string): string {
   return `https://www.google.com/search?q=${encodeURIComponent(clean)}`;
 }
 
-// REST Fallback endpoint for quick queries or text mode
+function buildLocalizedToolConfirmation(lang: SupportedLanguage, actionTitle: string): string {
+  if (lang === 'hi-IN') return `बिल्कुल! ${actionTitle} कर रही हूँ।`;
+  if (lang === 'mr-IN') return `नक्कीच! ${actionTitle} सुरू करत आहे.`;
+  if (lang === 'hinglish') return `Done! ${actionTitle} open kar rahi hoon.`;
+  return `On it! ${actionTitle} right now.`;
+}
+
+// REST endpoint for text & command mode with active/default language enforcement
 app.post('/api/aura/process', async (req, res) => {
   try {
-    const { message } = req.body;
+    const {
+      message,
+      history = [],
+      language = 'hi-IN',
+      preferredGender = 'female',
+      responseStyle = 'concise',
+      trustedActions = false,
+      memory = [],
+    } = req.body;
+
     if (!message || typeof message !== 'string') {
       res.status(400).json({ error: 'Message is required' });
       return;
     }
 
-    // Strict creator identity check across all languages
+    const activeLang = normalizeLanguage(language);
+
+    // 1. Strict creator identity check across all languages
     const creatorAnswer = matchCreatorIdentityQuery(message);
     if (creatorAnswer) {
       res.json({ spokenResponse: creatorAnswer, displayText: creatorAnswer });
       return;
     }
 
+    // 2. Explicit language switch command detection
+    const requestedSwitch = detectLanguageSwitchCommand(message);
+    if (requestedSwitch) {
+      const targetMeta = LANGUAGE_MAP[requestedSwitch];
+      res.json({
+        spokenResponse: targetMeta.switchConfirmation,
+        displayText: targetMeta.switchConfirmation,
+        switchedLanguage: requestedSwitch,
+        action: {
+          id: `act_${Date.now()}`,
+          type: 'switch_language',
+          title: 'Language Switched',
+          description: `Switched language to ${targetMeta.name}`,
+          payload: { language: requestedSwitch },
+          status: 'executed',
+        },
+      });
+      return;
+    }
+
     const ai = getAI();
+    const systemInstruction = buildSystemInstruction({
+      language: activeLang,
+      gender: preferredGender,
+      responseStyle,
+      memory: Array.isArray(memory) ? memory : [],
+    });
+
+    const formattedContents = [
+      ...(Array.isArray(history)
+        ? history
+            .filter((h: any) => h && typeof h.content === 'string' && h.content.trim())
+            .slice(-12)
+            .map((h: any) => ({
+              role: h.role === 'assistant' ? 'model' : 'user',
+              parts: [{ text: h.content }],
+            }))
+        : []),
+      { role: 'user', parts: [{ text: message }] },
+    ];
+
     let response: any = null;
-    const models = ['gemini-3.8-flash', 'gemini-3.1-flash-lite', 'gemini-flash-latest'];
+    const models = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+    let usedModel = models[0];
 
     for (const m of models) {
       try {
         response = await ai.models.generateContent({
           model: m,
-          contents: [{ role: 'user', parts: [{ text: message }] }],
+          contents: formattedContents,
           config: {
-            systemInstruction: AURA_SYSTEM_INSTRUCTION,
+            systemInstruction,
             temperature: 0.8,
+            tools: [{ functionDeclarations: textTools }],
           },
         });
-        if (response) break;
+        if (response) {
+          usedModel = m;
+          break;
+        }
       } catch (e) {
         console.warn(`Fallback error on ${m}:`, e);
       }
     }
 
-    const text = response?.text || "Hey! I'm AURA, created by Saish Nirmal also known as Mr.Abhiiverse. Ready whenever you are, let's talk!";
-    res.json({ spokenResponse: text, displayText: text });
+    let action: any = undefined;
+    let sources: Array<{ title: string; url: string; snippet?: string }> | undefined = undefined;
+    let switchedLanguage: SupportedLanguage | undefined = undefined;
+    let text = response?.text || '';
+
+    const functionCalls = response?.functionCalls;
+    if (Array.isArray(functionCalls) && functionCalls.length > 0) {
+      const call = functionCalls[0];
+      const args: any = call.args || {};
+
+      if (call.name === 'switch_language') {
+        const target = normalizeLanguage(args.language);
+        switchedLanguage = target;
+        const targetMeta = LANGUAGE_MAP[target];
+        action = {
+          id: `act_${Date.now()}`,
+          type: 'switch_language',
+          title: 'Language Switched',
+          description: `Switched language to ${targetMeta.name}`,
+          payload: { language: target },
+          status: 'executed',
+        };
+        if (!text) text = targetMeta.switchConfirmation;
+      } else if (call.name === 'open_website') {
+        const siteName = args.siteName || 'Website';
+        const url = resolveWebsiteUrl(siteName, args.url);
+        action = {
+          id: `act_${Date.now()}`,
+          type: 'open_website',
+          title: `Open ${siteName}`,
+          description: url,
+          payload: { targetName: siteName, url },
+          status: 'executed',
+          executedUrl: url,
+        };
+        if (!text) text = buildLocalizedToolConfirmation(activeLang, siteName);
+      } else if (call.name === 'play_music') {
+        const query = args.query || message;
+        const platform = String(args.platform || 'spotify').toLowerCase();
+        const isYoutube = platform === 'youtube';
+        const targetUrl = isYoutube
+          ? `https://www.youtube.com/results?search_query=${encodeURIComponent(query)}`
+          : `https://open.spotify.com/search/${encodeURIComponent(query)}`;
+        action = {
+          id: `act_${Date.now()}`,
+          type: isYoutube ? 'play_youtube' : 'play_spotify',
+          title: isYoutube ? 'YouTube' : 'Spotify',
+          description: query,
+          payload: { query, url: targetUrl },
+          status: 'executed',
+          executedUrl: targetUrl,
+        };
+        if (!text) {
+          text = buildLocalizedToolConfirmation(
+            activeLang,
+            `${isYoutube ? 'YouTube' : 'Spotify'} — ${query}`
+          );
+        }
+      } else if (call.name === 'send_whatsapp') {
+        const recipient = args.recipient || 'Contact';
+        const msgBody = args.message || '';
+        const waUrl = `https://web.whatsapp.com/send?text=${encodeURIComponent(
+          `To ${recipient}: ${msgBody}`
+        )}`;
+        action = {
+          id: `act_${Date.now()}`,
+          type: 'send_whatsapp',
+          title: `WhatsApp to ${recipient}`,
+          description: msgBody,
+          payload: { recipient, message: msgBody, url: waUrl },
+          requiresConfirmation: !trustedActions,
+          status: trustedActions ? 'executed' : 'pending',
+          executedUrl: waUrl,
+        };
+        if (!text) text = buildLocalizedToolConfirmation(activeLang, `WhatsApp (${recipient})`);
+      } else if (call.name === 'remember_preference') {
+        action = {
+          id: `act_${Date.now()}`,
+          type: 'remember_preference',
+          title: 'Memory Saved',
+          description: `${args.key}: ${args.value}`,
+          payload: { preferenceKey: args.key, preferenceValue: args.value },
+          status: 'executed',
+        };
+        if (!text) text = buildLocalizedToolConfirmation(activeLang, `${args.key}`);
+      } else if (call.name === 'forget_preference') {
+        action = {
+          id: `act_${Date.now()}`,
+          type: 'forget_preference',
+          title: 'Memory Removed',
+          description: args.key || 'Preference removed',
+          payload: { preferenceKey: args.key },
+          status: 'executed',
+        };
+        if (!text) text = buildLocalizedToolConfirmation(activeLang, `${args.key}`);
+      } else if (call.name === 'create_reminder') {
+        action = {
+          id: `act_${Date.now()}`,
+          type: 'create_reminder',
+          title: args.title || message,
+          description: args.reminderTime || 'Saved to reminders',
+          payload: { title: args.title || message, reminderTime: args.reminderTime },
+          status: 'executed',
+        };
+        if (!text) text = buildLocalizedToolConfirmation(activeLang, args.title || 'Reminder');
+      } else if (call.name === 'search_web') {
+        const query = args.query || message;
+        const searchUrl = `https://www.google.com/search?q=${encodeURIComponent(query)}`;
+        try {
+          const searchResp = await ai.models.generateContent({
+            model: usedModel,
+            contents: [{ role: 'user', parts: [{ text: query }] }],
+            config: {
+              systemInstruction,
+              tools: [{ googleSearch: {} }],
+            },
+          });
+          if (searchResp?.text) text = searchResp.text;
+          const chunks = searchResp?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
+          const extracted = chunks
+            .filter((c: any) => c?.web?.uri)
+            .slice(0, 4)
+            .map((c: any) => ({
+              title: c.web.title || 'Source',
+              url: c.web.uri,
+            }));
+          if (extracted.length > 0) sources = extracted;
+        } catch (searchErr) {
+          console.warn('Search grounding fallback:', searchErr);
+        }
+        action = {
+          id: `act_${Date.now()}`,
+          type: 'web_search',
+          title: 'Web Search',
+          description: query,
+          payload: { query, url: searchUrl },
+          status: 'executed',
+          executedUrl: searchUrl,
+        };
+        if (!text) text = buildLocalizedToolConfirmation(activeLang, query);
+      }
+    }
+
+    if (!text) {
+      text = LANGUAGE_MAP[activeLang].fallbackGreeting;
+    }
+
+    res.json({
+      spokenResponse: text,
+      displayText: text,
+      action,
+      sources,
+      switchedLanguage,
+    });
   } catch (err: any) {
     res.status(500).json({ error: err?.message || 'Error processing request' });
+  }
+});
+
+// Helper to wrap raw 24kHz PCM16 into a playable WAV buffer
+function pcmToWavBase64(pcmBase64: string, sampleRate = 24000): string {
+  const pcmBuffer = Buffer.from(pcmBase64, 'base64');
+  const header = Buffer.alloc(44);
+  header.write('RIFF', 0);
+  header.writeUInt32LE(36 + pcmBuffer.length, 4);
+  header.write('WAVE', 8);
+  header.write('fmt ', 12);
+  header.writeUInt32LE(16, 16);
+  header.writeUInt16LE(1, 20); // PCM
+  header.writeUInt16LE(1, 22); // Mono
+  header.writeUInt32LE(sampleRate, 24);
+  header.writeUInt32LE(sampleRate * 2, 28);
+  header.writeUInt16LE(2, 32);
+  header.writeUInt16LE(16, 34);
+  header.write('data', 36);
+  header.writeUInt32LE(pcmBuffer.length, 40);
+  return `data:audio/wav;base64,${Buffer.concat([header, pcmBuffer]).toString('base64')}`;
+}
+
+// Optional Gemini TTS endpoint (gracefully signals fallback if unavailable)
+app.post('/api/aura/tts', async (req, res) => {
+  try {
+    const { text, voiceName = 'Aoede' } = req.body;
+    if (!text || typeof text !== 'string') {
+      res.status(400).json({ error: 'Text is required' });
+      return;
+    }
+
+    const validVoices = ['Aoede', 'Kore', 'Zephyr', 'Puck', 'Fenrir', 'Charon'];
+    const resolvedVoice = validVoices.includes(voiceName) ? voiceName : 'Aoede';
+
+    const ai = getAI();
+    const response = await ai.models.generateContent({
+      model: 'gemini-3.8-flash-lite-tts',
+      contents: [{ parts: [{ text }] }],
+      config: {
+        responseModalities: [Modality.AUDIO],
+        speechConfig: {
+          voiceConfig: {
+            prebuiltVoiceConfig: { voiceName: resolvedVoice },
+          },
+        },
+      },
+    });
+
+    const inlineData = response?.candidates?.[0]?.content?.parts?.[0]?.inlineData;
+    if (inlineData?.data) {
+      const mime = inlineData.mimeType || 'audio/pcm;rate=24000';
+      const audioUrl = mime.includes('pcm')
+        ? pcmToWavBase64(inlineData.data, 24000)
+        : `data:${mime};base64,${inlineData.data}`;
+      res.json({ audioUrl });
+      return;
+    }
+
+    res.status(503).json({ error: 'TTS audio not returned' });
+  } catch (err: any) {
+    res.status(503).json({ error: err?.message || 'TTS unavailable' });
   }
 });
 
@@ -297,7 +814,7 @@ fallbackWss.on('connection', (ws) => {
       if (msg.type === 'ping') {
         ws.send(JSON.stringify({ type: 'pong' }));
       }
-    } catch (e) {}
+    } catch {}
   });
 });
 
@@ -309,25 +826,34 @@ server.on('upgrade', (request, socket, head) => {
         wss.emit('connection', ws, request);
       });
     } else {
-      // Gracefully accept Vite HMR probes so the browser never experiences "WebSocket closed without opened"
       fallbackWss.handleUpgrade(request, socket, head, (ws) => {
         fallbackWss.emit('connection', ws, request);
       });
     }
-  } catch (err) {
+  } catch {
     socket.destroy();
   }
 });
 
-wss.on('connection', async (clientWs: WebSocket) => {
-  console.log('⚡ Client connected to AURA Live session');
+wss.on('connection', async (clientWs: WebSocket, request: http.IncomingMessage) => {
+  const parsedUrl = new URL(request.url || '', `http://${request.headers.host || 'localhost'}`);
+  const validVoices = ['Aoede', 'Kore', 'Zephyr', 'Puck', 'Fenrir', 'Charon'];
+  const requestedVoice = parsedUrl.searchParams.get('voiceName') || 'Aoede';
+  const voiceName = validVoices.includes(requestedVoice) ? requestedVoice : 'Aoede';
+  const activeLang = normalizeLanguage(parsedUrl.searchParams.get('lang') || 'hi-IN');
+  const gender = parsedUrl.searchParams.get('gender') === 'male' ? 'male' : 'female';
+
+  console.log(`⚡ Client connected to AURA Live session (lang=${activeLang}, voice=${voiceName}, gender=${gender})`);
   const ai = getAI();
   let liveSession: any = null;
   let isSessionActive = true;
 
   try {
-    // Attempt connecting with gemini-3.8-live or gemini-3.1-flash-live-preview
     const liveModel = 'gemini-3.8-live';
+    const systemInstruction = buildSystemInstruction({
+      language: activeLang,
+      gender,
+    });
 
     liveSession = await ai.live.connect({
       model: liveModel,
@@ -335,12 +861,12 @@ wss.on('connection', async (clientWs: WebSocket) => {
         responseModalities: [Modality.AUDIO],
         speechConfig: {
           voiceConfig: {
-            // Aoede or Kore for youthful, warm, confident, sassy female persona
-            prebuiltVoiceConfig: { voiceName: 'Aoede' },
+            prebuiltVoiceConfig: { voiceName },
           },
         },
-        systemInstruction: AURA_SYSTEM_INSTRUCTION,
+        systemInstruction,
         tools: [{ functionDeclarations: liveTools }],
+        inputAudioTranscription: {},
         outputAudioTranscription: {},
       },
       callbacks: {
@@ -348,37 +874,70 @@ wss.on('connection', async (clientWs: WebSocket) => {
           if (!isSessionActive || clientWs.readyState !== WebSocket.OPEN) return;
 
           try {
-            // 1. Audio stream chunks and output transcripts
-            const parts = message.serverContent?.modelTurn?.parts;
+            const sc = message.serverContent;
+
+            // 1. User input speech transcription
+            if (sc?.inputTranscription?.text) {
+              clientWs.send(
+                JSON.stringify({
+                  type: 'input_transcript',
+                  text: sc.inputTranscription.text,
+                })
+              );
+            }
+
+            // 2. Assistant output speech transcription
+            if (sc?.outputTranscription?.text) {
+              clientWs.send(
+                JSON.stringify({
+                  type: 'transcript',
+                  text: sc.outputTranscription.text,
+                })
+              );
+            }
+
+            // 3. Audio stream chunks
+            const parts = sc?.modelTurn?.parts;
             if (parts) {
               for (const part of parts) {
                 if (part.inlineData?.data) {
-                  clientWs.send(JSON.stringify({
-                    type: 'audio',
-                    audio: part.inlineData.data,
-                    mimeType: part.inlineData.mimeType || 'audio/pcm;rate=24000',
-                  }));
+                  clientWs.send(
+                    JSON.stringify({
+                      type: 'audio',
+                      audio: part.inlineData.data,
+                      mimeType: part.inlineData.mimeType || 'audio/pcm;rate=24000',
+                    })
+                  );
                 }
-                if (part.text) {
-                  clientWs.send(JSON.stringify({
-                    type: 'transcript',
-                    text: part.text,
-                  }));
+                if (part.text && !sc?.outputTranscription?.text) {
+                  clientWs.send(
+                    JSON.stringify({
+                      type: 'transcript',
+                      text: part.text,
+                    })
+                  );
                 }
               }
             }
 
-            // 2. Interruption flag
-            if (message.serverContent?.interrupted) {
+            // 4. Interruption flag
+            if (sc?.interrupted) {
               clientWs.send(JSON.stringify({ type: 'interrupted' }));
             }
 
-            // 3. Tool Calls (Function calling)
+            // 5. Turn complete flag
+            if (sc?.turnComplete) {
+              clientWs.send(JSON.stringify({ type: 'turn_complete' }));
+            }
+
+            // 6. Tool Calls
             if (message.toolCall?.functionCalls && message.toolCall.functionCalls.length > 0) {
-              clientWs.send(JSON.stringify({
-                type: 'tool_call',
-                functionCalls: message.toolCall.functionCalls,
-              }));
+              clientWs.send(
+                JSON.stringify({
+                  type: 'tool_call',
+                  functionCalls: message.toolCall.functionCalls,
+                })
+              );
             }
           } catch (err) {
             console.error('Error forwarding Live message to client:', err);
@@ -393,14 +952,16 @@ wss.on('connection', async (clientWs: WebSocket) => {
         onerror: (err: any) => {
           console.error('Gemini Live session error:', err);
           if (clientWs.readyState === WebSocket.OPEN) {
-            clientWs.send(JSON.stringify({ type: 'error', error: err?.message || 'Gemini Live error' }));
+            clientWs.send(
+              JSON.stringify({ type: 'error', error: err?.message || 'Gemini Live error' })
+            );
           }
         },
       },
     });
 
     // Notify client that session is ready
-    clientWs.send(JSON.stringify({ type: 'ready' }));
+    clientWs.send(JSON.stringify({ type: 'ready', language: activeLang, voiceName }));
 
     // Handle messages incoming from browser client
     clientWs.on('message', async (raw: any) => {
@@ -414,6 +975,25 @@ wss.on('connection', async (clientWs: WebSocket) => {
               data: msg.data,
               mimeType: 'audio/pcm;rate=16000',
             },
+          });
+        }
+
+        // Dynamic language update during an active Live session
+        if (msg.type === 'set_language' && msg.language) {
+          const nextLang = normalizeLanguage(msg.language);
+          const nextMeta = LANGUAGE_MAP[nextLang];
+          liveSession.sendClientContent({
+            turns: [
+              {
+                role: 'user',
+                parts: [
+                  {
+                    text: `[System Language Update: ${nextMeta.directive}]`,
+                  },
+                ],
+              },
+            ],
+            turnComplete: false,
           });
         }
 
@@ -453,7 +1033,7 @@ wss.on('connection', async (clientWs: WebSocket) => {
       isSessionActive = false;
       try {
         liveSession?.close();
-      } catch (e) {}
+      } catch {}
     });
 
     clientWs.on('error', (err) => {
@@ -461,15 +1041,17 @@ wss.on('connection', async (clientWs: WebSocket) => {
       isSessionActive = false;
       try {
         liveSession?.close();
-      } catch (e) {}
+      } catch {}
     });
   } catch (err: any) {
     console.error('Failed to initialize Gemini Live session:', err);
     if (clientWs.readyState === WebSocket.OPEN) {
-      clientWs.send(JSON.stringify({
-        type: 'error',
-        error: err?.message || 'Could not connect to Gemini Live session',
-      }));
+      clientWs.send(
+        JSON.stringify({
+          type: 'error',
+          error: err?.message || 'Could not connect to Gemini Live session',
+        })
+      );
     }
   }
 });

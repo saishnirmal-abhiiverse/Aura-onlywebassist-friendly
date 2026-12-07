@@ -49,7 +49,7 @@ export const NeonTopBar: React.FC<NeonTopBarProps> = ({
           type="button"
           onClick={() => onOpenSettings('language')}
           title={`Active language: ${langOption.name} (Click to change)`}
-          className="hidden xs:inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/30 text-[10px] font-mono text-blue-200 transition-colors cursor-pointer"
+          className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-500/15 hover:bg-blue-500/25 border border-blue-400/30 text-[10px] font-mono text-blue-200 transition-colors cursor-pointer"
         >
           <span>{langOption.shortCode}</span>
         </button>

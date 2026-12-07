@@ -6,6 +6,12 @@
  * 4. Instant interruption handling
  */
 
+export interface CaptureResult {
+  granted: boolean;
+  reason?: 'denied' | 'not_found' | 'unsupported' | 'failed';
+  message?: string;
+}
+
 export class AudioStreamer {
   // Input (Microphone)
   private inputAudioCtx: AudioContext | null = null;
@@ -36,8 +42,22 @@ export class AudioStreamer {
   }
 
   // Initialize Input Capture (16kHz PCM16)
-  public async startCapture(): Promise<void> {
-    if (this.isCapturing) return;
+  public async startCapture(): Promise<CaptureResult> {
+    if (this.isCapturing) {
+      return { granted: true };
+    }
+
+    if (
+      typeof navigator === 'undefined' ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== 'function'
+    ) {
+      return {
+        granted: false,
+        reason: 'unsupported',
+        message: 'Microphone capture is unavailable in this browser context. You can still type to AURA below.',
+      };
+    }
 
     try {
       this.micStream = await navigator.mediaDevices.getUserMedia({
@@ -87,9 +107,40 @@ export class AudioStreamer {
       };
 
       this.isCapturing = true;
-    } catch (err) {
-      console.error('Failed to start microphone capture:', err);
-      throw err;
+      return { granted: true };
+    } catch (err: any) {
+      this.stopCapture();
+
+      const errName = err?.name || '';
+      const errMsg = String(err?.message || '').toLowerCase();
+
+      if (
+        errName === 'NotAllowedError' ||
+        errName === 'PermissionDeniedError' ||
+        errMsg.includes('permission') ||
+        errMsg.includes('denied')
+      ) {
+        return {
+          granted: false,
+          reason: 'denied',
+          message:
+            'Microphone access was denied. Enable mic permission in your browser settings to talk, or type your message below.',
+        };
+      }
+
+      if (errName === 'NotFoundError' || errName === 'DevicesNotFoundError') {
+        return {
+          granted: false,
+          reason: 'not_found',
+          message: 'No microphone was found on this device. You can still type to chat with AURA.',
+        };
+      }
+
+      return {
+        granted: false,
+        reason: 'failed',
+        message: err?.message || 'Could not start microphone capture.',
+      };
     }
   }
 

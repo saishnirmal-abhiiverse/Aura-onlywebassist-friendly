@@ -190,6 +190,7 @@ export default function App() {
     updateGreetingConfig,
     connect,
     disconnect,
+    clearError,
     interruptSpeaking,
     toggleSession,
     sendVoicePrompt,
@@ -540,11 +541,20 @@ export default function App() {
           >
             <AlertCircle className="w-4 h-4 shrink-0" />
             <span>{combinedError}</span>
+            {liveError && (
+              <button
+                type="button"
+                onClick={() => void connect()}
+                className="ml-2 underline font-semibold hover:text-white cursor-pointer"
+              >
+                Retry
+              </button>
+            )}
             <button
               type="button"
               onClick={() => {
                 setTextError(null);
-                if (liveError) connect();
+                if (liveError) clearError();
               }}
               className="ml-2 underline font-semibold hover:text-white cursor-pointer"
             >

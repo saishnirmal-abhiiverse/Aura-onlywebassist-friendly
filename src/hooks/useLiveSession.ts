@@ -89,6 +89,23 @@ export function useLiveSession(options: UseLiveSessionOptions = {}) {
     streamerRef.current.setVolume(muted ? 0 : settings?.speechVolume ?? 1.0);
   }, [isOutputMuted, settings?.autoSpeak, settings?.speechVolume]);
 
+  // Sync active language updates to open Live WebSocket session
+  useEffect(() => {
+    if (
+      settings?.language &&
+      wsRef.current &&
+      wsRef.current.readyState === WebSocket.OPEN &&
+      isReadyRef.current
+    ) {
+      wsRef.current.send(
+        JSON.stringify({
+          type: 'set_language',
+          language: settings.language,
+        })
+      );
+    }
+  }, [settings?.language]);
+
   // Initialize AudioStreamer
   useEffect(() => {
     const streamer = new AudioStreamer();
@@ -330,130 +347,155 @@ export function useLiveSession(options: UseLiveSessionOptions = {}) {
   }, []);
 
   // Connect to Gemini Live session
-  const connect = useCallback(async () => {
-    if (status === 'connecting' || status === 'listening' || status === 'speaking') return;
+  const isReadyRef = useRef(false);
 
-    setError(null);
-    setStatus('connecting');
-    isIntentionalDisconnect.current = false;
+  const connect = useCallback(
+    async (connectOptions?: { allowWithoutMic?: boolean; skipGreeting?: boolean }): Promise<boolean> => {
+      if (status === 'connecting' || status === 'listening' || status === 'speaking') return true;
 
-    try {
-      const streamer = streamerRef.current;
-      if (!streamer) throw new Error('AudioStreamer not initialized');
+      setError(null);
+      setStatus('connecting');
+      isIntentionalDisconnect.current = false;
+      isReadyRef.current = false;
 
-      await streamer.startCapture();
-
-      const activeSettings = settingsRef.current;
-      const profile = voiceProfileService.getProfile(activeSettings?.voiceProfileId);
-      const voiceName = activeSettings?.geminiVoice || profile.geminiVoice || 'Aoede';
-      const lang = activeSettings?.language || 'hi-IN';
-      const gender = activeSettings?.preferredGender || profile.gender || 'female';
-
-      const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
-      const wsUrl = `${protocol}//${window.location.host}/live?voiceName=${encodeURIComponent(
-        voiceName
-      )}&lang=${encodeURIComponent(lang)}&gender=${encodeURIComponent(gender)}`;
-
-      const ws = new WebSocket(wsUrl);
-      wsRef.current = ws;
-
-      streamer.onAudioData = (base64) => {
-        if (ws.readyState === WebSocket.OPEN) {
-          ws.send(
-            JSON.stringify({
-              type: 'audio',
-              data: base64,
-            })
-          );
+      try {
+        const streamer = streamerRef.current;
+        if (!streamer) {
+          setError('Audio system is still initializing. Please try again.');
+          setStatus('disconnected');
+          return false;
         }
-      };
 
-      ws.onmessage = (event) => {
-        try {
-          const msg = JSON.parse(event.data);
+        const micResult = await streamer.startCapture();
+        if (!micResult.granted && !connectOptions?.allowWithoutMic) {
+          setError(
+            micResult.message ||
+              'Microphone permission was denied. Please enable mic access in your browser, or use text chat below.'
+          );
+          setStatus('disconnected');
+          return false;
+        }
 
-          if (msg.type === 'ready') {
-            setStatus('listening');
-            if (greetingConfigRef.current.enabled) {
-              const activeLang = settingsRef.current?.language || 'hi-IN';
-              const startupGreeting = greetingService.generateGreeting(
-                greetingConfigRef.current,
-                activeLang
-              );
-              if (startupGreeting) {
-                ws.send(
-                  JSON.stringify({
-                    type: 'text',
-                    text: `Speak this exact welcome greeting aloud right now: ${startupGreeting}`,
-                  })
+        const activeSettings = settingsRef.current;
+        const profile = voiceProfileService.getProfile(activeSettings?.voiceProfileId);
+        const voiceName = activeSettings?.geminiVoice || profile.geminiVoice || 'Aoede';
+        const lang = activeSettings?.language || 'hi-IN';
+        const gender = activeSettings?.preferredGender || profile.gender || 'female';
+
+        const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+        const wsUrl = `${protocol}//${window.location.host}/live?voiceName=${encodeURIComponent(
+          voiceName
+        )}&lang=${encodeURIComponent(lang)}&gender=${encodeURIComponent(gender)}`;
+
+        const ws = new WebSocket(wsUrl);
+        wsRef.current = ws;
+
+        streamer.onAudioData = (base64) => {
+          if (ws.readyState === WebSocket.OPEN) {
+            ws.send(
+              JSON.stringify({
+                type: 'audio',
+                data: base64,
+              })
+            );
+          }
+        };
+
+        ws.onmessage = (event) => {
+          try {
+            const msg = JSON.parse(event.data);
+
+            if (msg.type === 'ready') {
+              isReadyRef.current = true;
+              setStatus('listening');
+              if (!connectOptions?.skipGreeting && greetingConfigRef.current.enabled) {
+                const activeLang = settingsRef.current?.language || 'hi-IN';
+                const startupGreeting = greetingService.generateGreeting(
+                  greetingConfigRef.current,
+                  activeLang
                 );
+                if (startupGreeting) {
+                  ws.send(
+                    JSON.stringify({
+                      type: 'text',
+                      text: `Speak this exact welcome greeting aloud right now: ${startupGreeting}`,
+                    })
+                  );
+                }
+              }
+            } else if (msg.type === 'input_transcript' && msg.text) {
+              pendingUserTranscriptRef.current = pendingUserTranscriptRef.current
+                ? `${pendingUserTranscriptRef.current} ${msg.text}`.trim()
+                : msg.text.trim();
+              setUserLiveTranscript(pendingUserTranscriptRef.current);
+
+              const detectedSwitch = languageService.detectLanguageSwitchCommand(
+                pendingUserTranscriptRef.current
+              );
+              if (detectedSwitch) {
+                onLanguageSwitchRef.current?.(detectedSwitch);
+              }
+            } else if (msg.type === 'transcript' && msg.text) {
+              pendingAssistantTranscriptRef.current = pendingAssistantTranscriptRef.current
+                ? `${pendingAssistantTranscriptRef.current} ${msg.text}`.trim()
+                : msg.text.trim();
+              setLiveTranscript(pendingAssistantTranscriptRef.current);
+            } else if (msg.type === 'turn_complete') {
+              commitTurnIfReady();
+            } else if (msg.type === 'audio' && msg.audio) {
+              streamer.queueAudioChunk(msg.audio);
+            } else if (msg.type === 'interrupted') {
+              streamer.interruptPlayback();
+              commitTurnIfReady();
+              setStatus('listening');
+              setLiveTranscript('');
+            } else if (msg.type === 'tool_call' && msg.functionCalls) {
+              handleToolCalls(msg.functionCalls);
+            } else if (msg.type === 'error') {
+              setError(msg.error || 'Live session error');
+              setStatus('error');
+            } else if (msg.type === 'session_closed') {
+              isReadyRef.current = false;
+              commitTurnIfReady();
+              if (!isIntentionalDisconnect.current) {
+                setStatus('disconnected');
               }
             }
-          } else if (msg.type === 'input_transcript' && msg.text) {
-            pendingUserTranscriptRef.current = pendingUserTranscriptRef.current
-              ? `${pendingUserTranscriptRef.current} ${msg.text}`.trim()
-              : msg.text.trim();
-            setUserLiveTranscript(pendingUserTranscriptRef.current);
-
-            const detectedSwitch = languageService.detectLanguageSwitchCommand(
-              pendingUserTranscriptRef.current
-            );
-            if (detectedSwitch) {
-              onLanguageSwitchRef.current?.(detectedSwitch);
-            }
-          } else if (msg.type === 'transcript' && msg.text) {
-            pendingAssistantTranscriptRef.current = pendingAssistantTranscriptRef.current
-              ? `${pendingAssistantTranscriptRef.current} ${msg.text}`.trim()
-              : msg.text.trim();
-            setLiveTranscript(pendingAssistantTranscriptRef.current);
-          } else if (msg.type === 'turn_complete') {
-            commitTurnIfReady();
-          } else if (msg.type === 'audio' && msg.audio) {
-            streamer.queueAudioChunk(msg.audio);
-          } else if (msg.type === 'interrupted') {
-            streamer.interruptPlayback();
-            commitTurnIfReady();
-            setStatus('listening');
-            setLiveTranscript('');
-          } else if (msg.type === 'tool_call' && msg.functionCalls) {
-            handleToolCalls(msg.functionCalls);
-          } else if (msg.type === 'error') {
-            setError(msg.error || 'Live session error');
-            setStatus('error');
-          } else if (msg.type === 'session_closed') {
-            commitTurnIfReady();
-            if (!isIntentionalDisconnect.current) {
-              setStatus('disconnected');
-            }
+          } catch {
+            // Ignore malformed WS frames
           }
-        } catch (e) {
-          console.error('Error handling WS message:', e);
-        }
-      };
+        };
 
-      ws.onerror = () => {
-        setError('Connection to AURA Live failed');
-        setStatus('error');
-      };
+        ws.onerror = () => {
+          isReadyRef.current = false;
+          setError('Connection to AURA Live failed');
+          setStatus('error');
+        };
 
-      ws.onclose = () => {
-        commitTurnIfReady();
-        streamer.stopCapture();
-        streamer.interruptPlayback();
-        if (!isIntentionalDisconnect.current) {
-          setStatus('disconnected');
-        }
-      };
-    } catch (err: any) {
-      console.error('Connection failure:', err);
-      setError(err?.message || 'Could not start microphone or live session');
-      setStatus('error');
-      streamerRef.current?.stopCapture();
-    }
-  }, [commitTurnIfReady, handleToolCalls, status]);
+        ws.onclose = () => {
+          isReadyRef.current = false;
+          commitTurnIfReady();
+          streamer.stopCapture();
+          streamer.interruptPlayback();
+          if (!isIntentionalDisconnect.current) {
+            setStatus('disconnected');
+          }
+        };
+
+        return true;
+      } catch (err: any) {
+        setError(err?.message || 'Could not start live voice session.');
+        setStatus('disconnected');
+        streamerRef.current?.stopCapture();
+        return false;
+      }
+    },
+    [commitTurnIfReady, handleToolCalls, status]
+  );
 
   const disconnect = useCallback(() => {
     isIntentionalDisconnect.current = true;
+    isReadyRef.current = false;
     commitTurnIfReady();
     if (wsRef.current) {
       wsRef.current.close();
@@ -467,6 +509,11 @@ export function useLiveSession(options: UseLiveSessionOptions = {}) {
     setError(null);
   }, [commitTurnIfReady]);
 
+  const clearError = useCallback(() => {
+    setError(null);
+    setStatus((prev) => (prev === 'error' ? 'disconnected' : prev));
+  }, []);
+
   const interruptSpeaking = useCallback(() => {
     streamerRef.current?.interruptPlayback();
     setLiveTranscript('');
@@ -475,7 +522,7 @@ export function useLiveSession(options: UseLiveSessionOptions = {}) {
 
   const toggleSession = useCallback(() => {
     if (status === 'disconnected' || status === 'error') {
-      connect();
+      void connect();
     } else {
       disconnect();
     }
@@ -486,12 +533,13 @@ export function useLiveSession(options: UseLiveSessionOptions = {}) {
       if (!promptText.trim()) return;
 
       if (status === 'disconnected' || status === 'error') {
-        await connect();
+        const ok = await connect({ allowWithoutMic: true, skipGreeting: true });
+        if (!ok) return;
       }
 
       setLiveTranscript('');
       pendingAssistantTranscriptRef.current = '';
-      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+      if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && isReadyRef.current) {
         wsRef.current.send(
           JSON.stringify({
             type: 'text',
@@ -500,7 +548,7 @@ export function useLiveSession(options: UseLiveSessionOptions = {}) {
         );
       } else {
         const checkInterval = setInterval(() => {
-          if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN) {
+          if (wsRef.current && wsRef.current.readyState === WebSocket.OPEN && isReadyRef.current) {
             clearInterval(checkInterval);
             wsRef.current.send(
               JSON.stringify({
@@ -510,7 +558,7 @@ export function useLiveSession(options: UseLiveSessionOptions = {}) {
             );
           }
         }, 100);
-        setTimeout(() => clearInterval(checkInterval), 3000);
+        setTimeout(() => clearInterval(checkInterval), 4000);
       }
     },
     [connect, status]
@@ -528,7 +576,7 @@ export function useLiveSession(options: UseLiveSessionOptions = {}) {
       const toSpeak =
         text || greetingService.generateGreeting(greetingConfigRef.current, activeLang);
       if (!toSpeak) return;
-      sendVoicePrompt(`Speak this exact welcome greeting aloud right now: ${toSpeak}`);
+      void sendVoicePrompt(`Speak this exact welcome greeting aloud right now: ${toSpeak}`);
     },
     [sendVoicePrompt]
   );
@@ -546,6 +594,7 @@ export function useLiveSession(options: UseLiveSessionOptions = {}) {
     speakGreeting,
     connect,
     disconnect,
+    clearError,
     interruptSpeaking,
     toggleSession,
     sendVoicePrompt,

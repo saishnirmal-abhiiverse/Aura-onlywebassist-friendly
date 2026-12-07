@@ -36,7 +36,12 @@ export const storageService = {
     try {
       const data = localStorage.getItem(SETTINGS_KEY);
       if (data) {
-        return { ...DEFAULT_SETTINGS, ...JSON.parse(data) };
+        const parsed = JSON.parse(data);
+        return {
+          ...DEFAULT_SETTINGS,
+          ...parsed,
+          language: parsed.language || DEFAULT_SETTINGS.language,
+        };
       }
       // Migrate legacy settings while enforcing Hindi default if user had old 'auto'
       const legacy = localStorage.getItem(LEGACY_SETTINGS_KEY);
